@@ -15,6 +15,12 @@ return [
             'github' => ['enabled' => false, 'label' => 'GitHub'],
         ],
     ],
+    // Context theo host (docs/CONTEXT_DOMAINS_AND_HREF_PLAN_2026-11-18.md). Đường dẫn được trả lời trên mọi host,
+    // kể cả host đã có context nhận (đăng nhập, bootstrap…), theo mẫu của Request::is().
+    'host_shared_paths' => [],
+    // Host cho href() tới context không khai domain khi đang ở host của context khác, hoặc khi không có request.
+    // null: lấy host (và cổng) của APP_URL.
+    'primary_host' => env('SAO_PRIMARY_HOST'),
     // Default guard is always included. Only explicitly selected user fields enter HTML/JSON.
     'client_auth' => [
         'guards' => [],

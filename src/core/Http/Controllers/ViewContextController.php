@@ -58,6 +58,9 @@ final class ViewContextController
             'systemData' => $state['systemData'],
             'sharedData' => $state['sharedData'],
             'routes' => $state['routes'],
+            'links' => $state['links'],
+            'contexts' => $state['contexts'],
+            'primary' => $state['primary'],
         ], 200, [
             'X-Saola-View-Revision' => $state['revision'],
             // Theo phiên đăng nhập và locale: không cho proxy dùng chung.

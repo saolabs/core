@@ -56,6 +56,9 @@ class SaolaServiceProvider extends ServiceProvider
         // singleton là đúng — xem ghi chú đầu ThemeService.
         $this->app->singleton(ThemeService::class);
 
+        // Bảng tên route → context, dựng một lần sau khi đẩy route, chỉ đọc (Octane: không mang dữ liệu request).
+        $this->app->singleton(\Saola\Core\Routing\RouteIndex::class);
+
         // Callback Saola::share đăng ký lúc boot phải sống qua mọi request.
         $this->app->singleton(\Saola\Core\Services\ClientShare::class);
         $this->app->scoped(\Saola\Core\Services\ClientAuth::class);

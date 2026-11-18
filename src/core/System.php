@@ -46,6 +46,17 @@ class System
         return Registry::getContexts();
     }
 
+    /**
+     * Pushes every declared context to Laravel: host-bound contexts first (routes/web.php calls this instead of one
+     * pushLaravelRoute() per context). See Registry::pushLaravelRoutes().
+     *
+     * @param  list<string>|null  $only
+     */
+    public static function pushLaravelRoutes(?array $only = null): void
+    {
+        Registry::pushLaravelRoutes($only);
+    }
+
     /** @return Context */
     public static function admin(array $defaultData = [])
     {

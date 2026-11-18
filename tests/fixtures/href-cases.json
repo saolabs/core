@@ -1,0 +1,60 @@
+{
+    "_doc": "Shared href() cases (docs/CONTEXT_DOMAINS_AND_HREF_PLAN_2026-11-18.md §2.5, H4). Run by core tests/Unit/HrefCasesTest.php and client tests/routers/href-cases.test.ts: both must give the same answer. Route names are <as>.<module>.<name>; paths are full paths. from = the page the call runs on (null: no request, PHP only). error = a word the message must contain.",
+    "primary": "http://example.test",
+    "contexts": {
+        "app": {
+            "hosts": ["app.test", "appdomain.test"],
+            "routes": {
+                "app.home.index": "/",
+                "app.home.item": "/items/{id}",
+                "app.study.show": "/learn/{slug}"
+            }
+        },
+        "web": {
+            "hosts": [],
+            "routes": {
+                "web.home.index": "/",
+                "web.home.item": "/items/{id}",
+                "web.home.agents": "/agents",
+                "web.home.page": "/pages/{page?}",
+                "web.study.show": "/study/{slug}"
+            }
+        },
+        "admin": {
+            "hosts": [],
+            "routes": {
+                "admin.users.index": "/admin/users"
+            }
+        },
+        "api": {
+            "hosts": [],
+            "routes": {
+                "api.h.ping": "/api/ping"
+            }
+        }
+    },
+    "cases": [
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "home.item", "params": {"id": 7}, "expect": "/items/7"},
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "web.home.item", "params": {"id": 7}, "expect": "/items/7"},
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "home.item", "params": {"id": 7, "q": "a b"}, "expect": "/items/7?q=a%20b"},
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "home.page", "params": {}, "expect": "/pages"},
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "home.page", "params": {"page": 2}, "expect": "/pages/2"},
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "study.show", "params": {"slug": "a"}, "expect": "/study/a"},
+        {"from": {"url": "http://app.test/", "context": "app"}, "name": "study.show", "params": {"slug": "a"}, "expect": "/learn/a"},
+        {"from": {"url": "http://appdomain.test/", "context": "app"}, "name": "home.item", "params": {"id": 7}, "expect": "/items/7"},
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "users.index", "params": {}, "expect": "http://example.test/admin/users"},
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "api.h.ping", "params": {}, "expect": "http://example.test/api/ping"},
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "app.home.item", "params": {"id": 7}, "expect": "http://app.test/items/7"},
+        {"from": {"url": "http://appdomain.test/", "context": "app"}, "name": "app.home.item", "params": {"id": 7}, "options": {"absolute": true}, "expect": "http://appdomain.test/items/7"},
+        {"from": {"url": "http://appdomain.test/", "context": "app"}, "name": "web.home.agents", "params": {}, "expect": "http://example.test/agents"},
+        {"from": {"url": "https://app.test/", "context": "app"}, "name": "web.home.agents", "params": {}, "expect": "http://example.test/agents"},
+        {"from": {"url": "http://app.test:8099/", "context": "app"}, "name": "web.home.agents", "params": {}, "expect": "http://example.test:8099/agents"},
+        {"from": {"url": "http://example.test:8099/", "context": "web"}, "name": "app.home.index", "params": {}, "expect": "http://app.test:8099/"},
+        {"from": {"url": "http://example.test/admin/users", "context": "admin"}, "name": "study.show", "params": {"slug": "a"}, "error": "ambiguous"},
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "nope.index", "params": {}, "error": "not defined"},
+        {"from": null, "name": "web.home.item", "params": {"id": 7}, "expect": "http://example.test/items/7"},
+        {"from": null, "name": "app.home.item", "params": {"id": 7}, "expect": "http://app.test/items/7"},
+        {"from": null, "name": "users.index", "params": {}, "options": {"context": "admin"}, "expect": "http://example.test/admin/users"},
+        {"from": null, "name": "home.item", "params": {"id": 7}, "error": "full route names"}
+    ]
+}

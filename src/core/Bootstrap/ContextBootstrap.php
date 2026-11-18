@@ -126,11 +126,16 @@ final class ContextBootstrap
         $keys = array_values(array_unique($this->catalogs->definition($scope)['keys']));
         sort($keys);
         $routes = $this->views->exportSpaRoutes($context);
+        // Links for href() (plan §2.7): a public script only carries contexts declared 'public'; a private one (signed
+        // in) also those whose 'ability:…' the viewer has. Part of the revision, so a route change reloads the client.
+        $settings = self::settings($context);
+        $viewer = ($settings && !$settings['public']) ? request()->user($settings['guard']) : null;
+        $links = app(\Saola\Core\Routing\RouteIndex::class)->clientLinks($context, $viewer);
 
         $revision = hash('sha256', json_encode([
             self::SCHEMA, $context, $scope, $state['uiDefault'], $state['uiFallback'], $locales, $keys,
             // Không tính shared data: script này công khai, dùng chung cho mọi locale và cache được ở proxy.
-            $this->contexts->getContextViewRevision($context, false), $routes,
+            $this->contexts->getContextViewRevision($context, false), $routes, $links,
         ], JSON_THROW_ON_ERROR));
 
         return [
@@ -141,6 +146,7 @@ final class ContextBootstrap
             'fallbackLocale' => $state['uiFallback'],
             'uiLocales' => $locales,
             'routes' => $routes,
+            'links' => $links,
         ];
     }
 
@@ -158,7 +164,7 @@ final class ContextBootstrap
             'schema' => $config['schema'],
             'context' => $config['context'],
             'revision' => $config['revision'],
-            'router' => ['mode' => 'history', 'base' => '/', 'routes' => $config['routes']],
+            'router' => ['mode' => 'history', 'base' => '/', 'routes' => $config['routes'], ...$config['links']],
             'i18n' => [
                 'uiDefault' => $config['uiDefault'],
                 'fallbackLocale' => $config['fallbackLocale'],

@@ -431,6 +431,8 @@ class ViewHelperService
     {
         $state = $this->getViewContextManager()->exportContextState($context);
         $state['routes'] = $this->exportSpaRoutes($context);
+        // href(): context, links, contexts, primary. These responses are per viewer (private), so 'ability:…' applies.
+        $state += app(\Saola\Core\Routing\RouteIndex::class)->clientLinks($context, request()->user());
         return $state;
     }
 

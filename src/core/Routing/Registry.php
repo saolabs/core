@@ -45,6 +45,23 @@ class Registry
      */
     protected static $permissions = [];
 
+    /** Slug of the first context without hosts pushed to Laravel (boot-time only; see contextPushed()). */
+    protected static ?string $hostlessPushed = null;
+
+    /**
+     * Called as each context reaches Laravel. A host-bound context pushed after a host-less one never gets its `/`
+     * (Laravel takes the first match): say so at boot instead of letting the wrong page answer.
+     */
+    public static function contextPushed(Context $context): void
+    {
+        $slug = (string) ($context->slug ?? $context->as ?? '');
+        if ($context->getHosts() === []) {
+            static::$hostlessPushed ??= $slug;
+        } elseif (static::$hostlessPushed !== null) {
+            trigger_error("Context «{$slug}» has hosts but was pushed after host-less context «".static::$hostlessPushed."»: its routes may be shadowed. Use System::pushLaravelRoutes().", E_USER_WARNING);
+        }
+    }
+
     // ──────────────────────────── context / module ────────────────────────────
 
     /**
@@ -89,6 +106,28 @@ class Registry
     public static function getContexts()
     {
         return static::$contexts;
+    }
+
+    /**
+     * Pushes the declared contexts (or only those in $only) to Laravel in the order host matching needs: contexts
+     * bound to hosts first, then the rest, each group in declaration order. Laravel takes the first route that matches
+     * and a route without a domain matches every host, so a host-less `/` registered first would answer for every host.
+     * Each context's routes are SPA routes unless it is declared with `'spa' => false`. Two contexts may not claim the
+     * same host (checked over every declared context, not only the pushed ones).
+     *
+     * @param  list<string>|null  $only
+     */
+    public static function pushLaravelRoutes(?array $only = null): void
+    {
+        ContextHosts::table(static::$contexts);
+        $contexts = $only === null ? static::$contexts : array_intersect_key(static::$contexts, array_flip($only));
+        $bound = array_filter($contexts, fn (Context $context) => $context->getHosts() !== []);
+        $wasActive = \Saola\Core\Support\SPA::isActive();
+        foreach ([...$bound, ...array_diff_key($contexts, $bound)] as $context) {
+            $context->servesSpa() ? \Saola\Core\Support\SPA::active() : \Saola\Core\Support\SPA::inactive();
+            $context->pushLaravelRoute();
+        }
+        $wasActive ? \Saola\Core\Support\SPA::active() : \Saola\Core\Support\SPA::inactive();
     }
 
     /**
@@ -281,6 +320,7 @@ class Registry
         static::$contexts = [];
         static::$menus = [];
         static::$permissions = [];
+        static::$hostlessPushed = null;
     }
 
     // ─────────────────────────────── nội bộ ───────────────────────────────────

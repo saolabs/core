@@ -1658,3 +1658,17 @@ if (!function_exists('is_gd_image')) {
         return (gettype($var) == "object" && get_class($var) == "GdImage");
     }
 }
+
+if (!function_exists('href')) {
+    /**
+     * URL of a named route without knowing its context or host (docs/CONTEXT_DOMAINS_AND_HREF_PLAN_2026-11-18.md §2.5).
+     * Same context: a relative path. Another context or host: an absolute URL on the right host.
+     *
+     * @param  array{context?: string, absolute?: bool}  $options
+     * @throws \Saola\Core\Routing\HrefException
+     */
+    function href(string $name, array $params = [], array $options = []): string
+    {
+        return app(\Saola\Core\Routing\RouteIndex::class)->url($name, $params, $options, request());
+    }
+}

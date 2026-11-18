@@ -189,6 +189,9 @@ trait ResponseMethods
                     'sharedData' => $state['sharedData'],
                     'systemData' => $state['systemData'],
                     'routes' => $state['routes'],
+                    'links' => $state['links'],
+                    'contexts' => $state['contexts'],
+                    'primary' => $state['primary'],
                 ];
             } elseif ($legacy && !isset($responseData['view'])) {
                 // Client cũ nhận dạng phong bì qua `view`/`viewContext`.

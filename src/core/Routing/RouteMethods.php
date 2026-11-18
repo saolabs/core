@@ -104,6 +104,52 @@ trait RouteMethods
      *
      * @return \Illuminate\Routing\Route
      */
+    /**
+     * Hosts this context or module answers on (`'domain'` of its declaration), normalized; [] = any host.
+     *
+     * @return list<string>
+     */
+    public function getHosts(): array
+    {
+        return ContextHosts::normalize($this->data['domain'] ?? null);
+    }
+
+    /**
+     * Contexts whose routes may also answer on this context's hosts (`'shares' => ['api']`).
+     *
+     * @return list<string>
+     */
+    public function getShares(): array
+    {
+        return array_values(array_filter((array) ($this->data['shares'] ?? []), 'is_string'));
+    }
+
+    /**
+     * Who may receive this context's routes for href() in the client (plan §2.7): 'public' (every bootstrap),
+     * 'self' (only its own), 'ability:<name>' (bootstraps of signed-in viewers who have it). Default: 'self' when the
+     * context sits behind an `auth` middleware, 'public' otherwise.
+     */
+    public function getLinksRule(): string
+    {
+        $rule = $this->data['links'] ?? null;
+        if (is_string($rule) && $rule !== '') {
+            return $rule;
+        }
+        foreach ((array) ($this->data['middleware'] ?? []) as $middleware) {
+            if (is_string($middleware) && ($middleware === 'auth' || str_starts_with($middleware, 'auth:'))) {
+                return 'self';
+            }
+        }
+
+        return 'public';
+    }
+
+    /** Whether this context's routes are SPA routes (`'spa' => false` for a JSON-only context such as api). */
+    public function servesSpa(): bool
+    {
+        return ($this->data['spa'] ?? true) !== false;
+    }
+
     public function pushLaravelRoute()
     {
         $context = $this->data['context'] ?? Registry::WEB;
@@ -152,8 +198,28 @@ trait RouteMethods
 
         $laravelRoute = null;
         if ($isModuleOrIsContextOrIsChannel) {
+            // Host của context/module (§2.2): một host là domain của group; nhiều host là {saolaHost} ràng buộc đúng
+            // danh sách đó, kèm middleware bỏ tham số ấy trước khi tới controller. Route con kế thừa qua group.
+            if ($this->isContext() && $this instanceof Context) {
+                Registry::contextPushed($this);
+                // Once any context claims hosts, every context guards them (§2.3): a host-less `web` route must not
+                // answer on the host of `app`. First, so a foreign host gets 404 before auth redirects to a login.
+                if (ContextHosts::table(Registry::getContexts()) !== []) {
+                    $middleware = [\Saola\Core\Http\Middleware\ContextHost::class.':'.$context, ...(array) $middleware];
+                }
+            }
+            [$domain, $hostWheres] = ContextHosts::routeDomain($this->getHosts());
+            if ($hostWheres) {
+                $middleware = [...(array) $middleware, \Saola\Core\Http\Middleware\ForgetHostParameter::class];
+            }
             // Khởi tạo builder với middleware
             $laravelRoute = Route::middleware($middleware);
+            if ($domain !== null) {
+                $laravelRoute = $laravelRoute->domain($domain);
+            }
+            if ($hostWheres) {
+                $laravelRoute = $laravelRoute->where($hostWheres);
+            }
             // Thêm prefix nếu có
             if ($prefix) {
                 $laravelRoute = $laravelRoute->prefix($prefix);
