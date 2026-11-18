@@ -1,3 +1,16 @@
+# Saola Core v2.13.0
+
+Contexts can be bound to hosts, and the new `href()` helper builds URLs from route names without knowing their context or host (docs/CONTEXT_DOMAINS_AND_HREF_PLAN_2026-11-18.md, H1–H5).
+
+- `System::context('app', ['domain' => 'app.example.com' | [...hosts] | null])`. A list becomes one `{saolaHost}` route with a `where`; controllers never receive the host parameter. `System::pushLaravelRoutes()` pushes bound contexts first and honours `'spa' => false`; two contexts claiming one host fail at boot, and pushing a bound context after a host-less one warns.
+- Once a context claims a host, routes of other contexts answer 404 there (`ContextHost` middleware), except contexts listed in `'shares'` and paths in `sao.host_shared_paths`. Applications that declare no host are unchanged.
+- `href($name, $params = [], $options = [])` (global, `function_exists`-guarded): full or unique short names (`users.index`); a relative path in the same context, an absolute URL on the right host otherwise (`sao.primary_host`, else `APP_URL`); `['context' => …]` and `['absolute' => true]` options; works in jobs and commands with full names. Throws `Saola\Core\Routing\HrefException` for unknown or ambiguous names. `RouteIndex` is built once and read-only, and host/context come from each request, so it is safe under Octane.
+- Bootstrap scripts and view-context responses carry `context`, `links`, `contexts` and `primary` for the client `href()`. Each context decides who may receive its routes with `'links' => 'public' | 'self' | 'ability:<name>'` (default `self` behind `auth`, `public` otherwise); public scripts never carry `self` or `ability:` routes, and links are part of the bootstrap revision.
+
+Pairs with `@saolabs/client` 1.13.0 (`App.Router.href()` / `go()`), `saola/compiler` 3.10.0 (`href(` → `App.Router.href(`) and `@saolabs/builder` 1.8.0 (links in dist builds). The shared cases in `tests/fixtures/href-cases.json` are run by core and client.
+
+Validation: 256 tests, 964 assertions under PHP 8.4.1; `composer check`.
+
 # Saola Core v2.12.0
 
 Adds the reserved system variable `__site` (public site settings grouped by settings group) supplied by a `Saola\Core\Contracts\SiteProvider` registered once with `ViewContextManager::provideSite()`. System variables (`ViewContextManager::RESERVED`) can no longer be overridden by shared data or view data. The provider's version and the locale feed the view-context revision; the bootstrap revision is unaffected.
