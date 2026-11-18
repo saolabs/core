@@ -2,6 +2,8 @@
 
 namespace Saola\Core\Routing;
 
+use Illuminate\Routing\Route;
+
 /**
  * Hosts a context (or module) answers on, declared as `'domain' => 'app.example.com'` or a list of hosts
  * (docs/CONTEXT_DOMAINS_AND_HREF_PLAN_2026-11-18.md §2.1–2.2). The first host is the canonical one.
@@ -55,6 +57,28 @@ final class ContextHosts
         }
 
         return ['{'.self::PARAMETER.'}', [self::PARAMETER => implode('|', array_map(fn (string $host) => preg_quote($host, '#'), $hosts))]];
+    }
+
+    /** @return list<string>|null Hosts fixed by the registered route, if any. */
+    public static function forRoute(Route $route): ?array
+    {
+        $domain = $route->getDomain();
+        if ($domain === null) {
+            return null;
+        }
+        if (!str_contains($domain, '{')) {
+            return self::normalize($domain);
+        }
+        if ($domain === '{'.self::PARAMETER.'}' && isset($route->wheres[self::PARAMETER])) {
+            // Saola's host constraints are ordered lists of preg_quote()'d hostnames.
+            $constraint = $route->wheres[self::PARAMETER];
+            $hosts = self::normalize(array_map('stripslashes', explode('|', $constraint)));
+            if (self::routeDomain($hosts) === [$domain, [self::PARAMETER => $constraint]]) {
+                return $hosts;
+            }
+        }
+
+        return null;
     }
 
     /**

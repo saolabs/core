@@ -4,20 +4,24 @@
     "contexts": {
         "app": {
             "hosts": ["app.test", "appdomain.test"],
+            "moduleHosts": {"portal": "portal.test"},
             "routes": {
                 "app.home.index": "/",
                 "app.home.item": "/items/{id}",
-                "app.study.show": "/learn/{slug}"
+                "app.study.show": "/learn/{slug}",
+                "app.portal.index": "/portal"
             }
         },
         "web": {
             "hosts": [],
+            "moduleHosts": {"store": ["shop.test", "shop-alt.test"]},
             "routes": {
                 "web.home.index": "/",
                 "web.home.item": "/items/{id}",
                 "web.home.agents": "/agents",
                 "web.home.page": "/pages/{page?}",
-                "web.study.show": "/study/{slug}"
+                "web.study.show": "/study/{slug}",
+                "web.store.index": "/store"
             }
         },
         "admin": {
@@ -37,6 +41,10 @@
         {"from": {"url": "http://example.test/", "context": "web"}, "name": "home.item", "params": {"id": 7}, "expect": "/items/7"},
         {"from": {"url": "http://example.test/", "context": "web"}, "name": "web.home.item", "params": {"id": 7}, "expect": "/items/7"},
         {"from": {"url": "http://example.test/", "context": "web"}, "name": "home.item", "params": {"id": 7, "q": "a b"}, "expect": "/items/7?q=a%20b"},
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "home.item", "params": {"id": "one/two", "q": ["x", "y"]}, "expect": "/items/one/two?q%5B0%5D=x&q%5B1%5D=y"},
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "home.item", "params": {"id": "a?#% !", "filters": {"active": false, "tags": ["a! b", null, "c"]}}, "expect": "/items/a%3F%23%25%20!?filters%5Bactive%5D=0&filters%5Btags%5D%5B0%5D=a%21%20b&filters%5Btags%5D%5B2%5D=c"},
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "home.item", "params": {}, "error": "Missing required parameter"},
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "home.item", "params": {"id": ""}, "error": "Missing required parameter"},
         {"from": {"url": "http://example.test/", "context": "web"}, "name": "home.page", "params": {}, "expect": "/pages"},
         {"from": {"url": "http://example.test/", "context": "web"}, "name": "home.page", "params": {"page": 2}, "expect": "/pages/2"},
         {"from": {"url": "http://example.test/", "context": "web"}, "name": "study.show", "params": {"slug": "a"}, "expect": "/study/a"},
@@ -50,10 +58,16 @@
         {"from": {"url": "https://app.test/", "context": "app"}, "name": "web.home.agents", "params": {}, "expect": "http://example.test/agents"},
         {"from": {"url": "http://app.test:8099/", "context": "app"}, "name": "web.home.agents", "params": {}, "expect": "http://example.test:8099/agents"},
         {"from": {"url": "http://example.test:8099/", "context": "web"}, "name": "app.home.index", "params": {}, "expect": "http://app.test:8099/"},
+        {"from": {"url": "http://example.test/", "context": "web"}, "name": "store.index", "params": {}, "expect": "http://shop.test/store"},
+        {"from": {"url": "http://shop-alt.test/store", "context": "web"}, "name": "store.index", "params": {}, "expect": "/store"},
+        {"from": {"url": "http://shop-alt.test/store", "context": "web"}, "name": "store.index", "params": {}, "options": {"absolute": true}, "expect": "http://shop-alt.test/store"},
+        {"from": {"url": "http://app.test/", "context": "app"}, "name": "web.store.index", "params": {}, "expect": "http://shop.test/store"},
+        {"from": {"url": "http://appdomain.test/", "context": "app"}, "name": "app.portal.index", "params": {}, "expect": "http://portal.test/portal"},
         {"from": {"url": "http://example.test/admin/users", "context": "admin"}, "name": "study.show", "params": {"slug": "a"}, "error": "ambiguous"},
         {"from": {"url": "http://example.test/", "context": "web"}, "name": "nope.index", "params": {}, "error": "not defined"},
         {"from": null, "name": "web.home.item", "params": {"id": 7}, "expect": "http://example.test/items/7"},
         {"from": null, "name": "app.home.item", "params": {"id": 7}, "expect": "http://app.test/items/7"},
+        {"from": null, "name": "web.store.index", "params": {}, "expect": "http://shop.test/store"},
         {"from": null, "name": "users.index", "params": {}, "options": {"context": "admin"}, "expect": "http://example.test/admin/users"},
         {"from": null, "name": "home.item", "params": {"id": 7}, "error": "full route names"}
     ]

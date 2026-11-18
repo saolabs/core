@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Route;
  */
 class RouteIndex
 {
-    /** @var array<string, array{0: LaravelRoute, 1: ?string}>|null full name → [route, context slug|null] */
+    /** @var array<string, array{0: LaravelRoute, 1: ?string, 2: list<string>}>|null */
     private ?array $routes = null;
 
     /** @var array<string, list<string>> name without the context prefix → full names */
@@ -32,10 +32,9 @@ class RouteIndex
         $request = $request?->route() ? $request : null; // a console/queue "request" has no route: treat as none
         $current = $this->currentContext($request, $options);
         $full = $this->resolve($name, $current, $request !== null || isset($options['context']));
-        [$route, $target] = $this->routes[$full];
+        [$route, $target, $targetHosts] = $this->routes[$full];
 
         $contexts = Registry::getContexts();
-        $targetHosts = $target !== null ? $contexts[$target]->getHosts() : [];
         $host = $request ? strtolower($request->getHost()) : null;
 
         $sameHost = $targetHosts === [] || in_array($host, $targetHosts, true);
@@ -67,9 +66,10 @@ class RouteIndex
     /**
      * What the client's href() needs on a page of $context (plan §2.7): routes of the other contexts it may link to,
      * per their links rule ($viewer: the signed-in user of a private bootstrap, null for a public one), the contexts
-     * involved with their hosts, and the primary origin. The page's own routes travel in `routes` already.
+     * involved with their hosts, and the primary origin. Include a page route here when its host list overrides the
+     * context's, so the client can use the override alongside its existing SPA route.
      *
-     * @return array{context: string, links: array<string, array{0: string, 1: string}>, contexts: array<string, array{as: string, hosts: list<string>}>, primary: string}
+     * @return array{context: string, links: array<string, array{0: string, 1: string, 2?: list<string>}>, contexts: array<string, array{as: string, hosts: list<string>}>, primary: string}
      */
     public function clientLinks(string $context, ?\Illuminate\Contracts\Auth\Authenticatable $viewer = null): array
     {
@@ -87,9 +87,17 @@ class RouteIndex
         }
 
         $links = [];
-        foreach ($this->routes as $name => [$route, $slug]) {
-            if ($slug !== null && ($allowed[$slug] ?? false)) {
-                $links[$name] = [$slug, '/'.ltrim($route->uri(), '/')];
+        foreach ($this->routes as $name => [$route, $slug, $hosts]) {
+            if ($slug === null) {
+                continue;
+            }
+            $overridesHosts = $hosts !== $declared[$slug]->getHosts();
+            if (($allowed[$slug] ?? false) || ($slug === $context && $overridesHosts)) {
+                $link = [$slug, '/'.ltrim($route->uri(), '/')];
+                if ($overridesHosts) {
+                    $link[] = $hosts;
+                }
+                $links[$name] = $link;
             }
         }
         ksort($links);
@@ -117,7 +125,8 @@ class RouteIndex
         if ($this->routes !== null) {
             return;
         }
-        foreach (Registry::getContexts() as $slug => $context) {
+        $contexts = Registry::getContexts();
+        foreach ($contexts as $slug => $context) {
             $as = (string) ($context->as ?? '');
             if ($as !== '') {
                 $this->prefixes[$as] = $slug;
@@ -139,7 +148,8 @@ class RouteIndex
                     break;
                 }
             }
-            $this->routes[$name] = [$route, $context];
+            $hosts = ContextHosts::forRoute($route) ?? ($context === null ? [] : $contexts[$context]->getHosts());
+            $this->routes[$name] = [$route, $context, $hosts];
         }
     }
 

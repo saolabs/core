@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use Illuminate\Http\Request;
+use Illuminate\Routing\Exceptions\UrlGenerationException;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Saola\Core\Http\Middleware\Next;
@@ -50,7 +51,11 @@ class HrefCasesTest extends TestCase
                 $modules[$module][$route] = $path;
             }
             foreach ($modules as $module => $routes) {
-                System::context($slug)->module(['slug' => $module, 'prefix' => '/'])->controller(self::class)
+                System::context($slug)->module([
+                    'slug' => $module,
+                    'prefix' => '/',
+                    'domain' => $context['moduleHosts'][$module] ?? null,
+                ])->controller(self::class)
                     ->group(function ($m) use ($routes) {
                         foreach ($routes as $route => $path) {
                             $m->get($path, 'unused')->name($route);
@@ -75,14 +80,13 @@ class HrefCasesTest extends TestCase
         $request = null;
         if ($case['from'] !== null) {
             $request = Request::create($case['from']['url']);
-            $first = array_key_first(self::fixture()['contexts'][$case['from']['context']]['routes']);
-            $route = Route::getRoutes()->getByName($first);
+            $route = Route::getRoutes()->match($request);
             $request->setRouteResolver(fn () => $route);
         }
 
         try {
             $url = $this->app->make(RouteIndex::class)->url($case['name'], $case['params'], $case['options'] ?? [], $request);
-        } catch (HrefException $e) {
+        } catch (HrefException|UrlGenerationException $e) {
             $this->assertArrayHasKey('error', $case, $e->getMessage());
             $this->assertStringContainsString($case['error'], $e->getMessage());
 
@@ -90,5 +94,20 @@ class HrefCasesTest extends TestCase
         }
         $this->assertArrayNotHasKey('error', $case, "expected an error, got {$url}");
         $this->assertSame($case['expect'], $url);
+    }
+
+    public function test_client_links_carry_host_overrides_for_local_and_cross_context_routes(): void
+    {
+        $index = $this->app->make(RouteIndex::class);
+
+        $web = $index->clientLinks('web')['links'];
+        $this->assertSame(['web', '/store', ['shop.test', 'shop-alt.test']], $web['web.store.index']);
+        $this->assertSame(['app', '/portal', ['portal.test']], $web['app.portal.index']);
+        $this->assertArrayNotHasKey('web.home.index', $web);
+        $this->assertSame(['app', '/'], $web['app.home.index']);
+
+        $app = $index->clientLinks('app')['links'];
+        $this->assertSame($web['web.store.index'], $app['web.store.index']);
+        $this->assertSame($web['app.portal.index'], $app['app.portal.index']);
     }
 }
