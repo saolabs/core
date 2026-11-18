@@ -1,3 +1,10 @@
+# Saola Core v2.13.1
+
+- `href()` uses the destination route's registered hosts, including domain overrides on modules and individual routes. It keeps the current host when the route accepts it and otherwise uses the first configured host.
+- Bootstrap and view-context responses include route-level host overrides for `@saolabs/client` 1.13.1.
+
+Validation includes the shared PHP and Client regression cases for module domains and URL parameters.
+
 # Saola Core v2.13.0
 
 Contexts can be bound to hosts, and the new `href()` helper builds URLs from route names without knowing their context or host (docs/CONTEXT_DOMAINS_AND_HREF_PLAN_2026-11-18.md, H1–H5).
