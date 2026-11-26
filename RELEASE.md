@@ -1,3 +1,9 @@
+# Saola Core v2.13.2
+
+- Nested sub-modules registered via `addSubModule()` (`->module(...)`) inherit their parent's `context` instead of falling back to `'web'`, so their routes register in the parent context's SPA route table without passing `'context'` explicitly.
+
+Validation: 268 tests, 999 assertions under PHP 8.4.1; `composer check`.
+
 # Saola Core v2.13.1
 
 - `href()` uses the destination route's registered hosts, including domain overrides on modules and individual routes. It keeps the current host when the route accepts it and otherwise uses the first configured host.
