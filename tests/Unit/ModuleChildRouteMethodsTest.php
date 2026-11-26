@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use Illuminate\Support\Facades\Route;
 use Saola\Core\Http\Middleware\Next;
 use Saola\Core\Providers\SaolaServiceProvider;
+use Saola\Core\Support\SPA;
 use Saola\Core\System;
 use Tests\TestCase;
 
@@ -111,5 +112,40 @@ class ModuleChildRouteMethodsTest extends TestCase
         $this->assertSame(['page' => 'home', 'tone' => 'calm'], Route::getRoutes()->getByName('web.site.go')->defaults);
         $this->get('/go')->assertOk()->assertSee('home:calm');
         $this->get('/go/faq')->assertOk()->assertSee('faq:calm');
+    }
+
+    public function test_sub_module_ke_thua_context_cua_module_cha_va_vao_dung_bang_spa(): void
+    {
+        $wasActive = SPA::isActive();
+        SPA::resetRoutes();
+        SPA::active();
+
+        try {
+            $admin = System::context('admin', ['as' => 'admin', 'prefix' => 'admin']);
+            $ai = $admin->module(['slug' => 'ai', 'prefix' => 'ai'])->as('ai');
+            $agents = $ai->module(['slug' => 'agents', 'prefix' => 'agents'])->as('agents');
+            $loops = $agents->module(['slug' => 'loops', 'prefix' => 'loops'])->as('loops');
+            $loops->group(fn ($m) => $m->get('/', fn () => 'ok')->name('index'));
+
+            foreach ([$ai, $agents, $loops] as $module) {
+                $this->assertSame('admin', $module->toArray()['context']);
+            }
+
+            $admin->pushLaravelRoute();
+            Route::getRoutes()->refreshNameLookups();
+
+            $this->assertNotNull(Route::getRoutes()->getByName('admin.ai.agents.loops.index'));
+            $this->get('/admin/ai/agents/loops')->assertOk()->assertSee('ok');
+
+            $adminSpa = array_column(SPA::getRoutes('admin'), null, 'name');
+            $this->assertArrayHasKey('admin.ai.agents.loops.index', $adminSpa);
+            $this->assertSame('admin', $adminSpa['admin.ai.agents.loops.index']['context']);
+            $this->assertSame([], SPA::getRoutes('web'));
+        } finally {
+            SPA::resetRoutes();
+            if (! $wasActive) {
+                SPA::inactive();
+            }
+        }
     }
 }

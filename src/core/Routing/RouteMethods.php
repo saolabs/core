@@ -904,6 +904,8 @@ trait RouteMethods
     {
         $groupData = is_array($data) ? $data : (is_array($callback) && !is_callable($callback) ? $callback : []);
         $groupData['type'] = 'module';
+        // A sub module lives in its parent's context; without it its routes land in the SPA table of 'web'.
+        $groupData['context'] = $this->data['context'];
         if (is_string($data)) {
             if (!array_key_exists('slug', $groupData) || $groupData['slug'] == null || $groupData['slug'] == '') {
                 $groupData['slug'] = $data;
